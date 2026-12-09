@@ -46,7 +46,7 @@ Schedule::command('watcher:sweep finished')
 */
 
 Schedule::command('watcher:push')
-    ->everyMinute()
+    ->cron('*/'.config()->integer('watcher.push.every_minutes').' * * * *')
     ->withoutOverlapping()
     ->onOneServer();
 

@@ -25,6 +25,9 @@ pest()->extend(TestCase::class)
             'watcher.pancake.retry_delays_ms' => [0, 0],
             'watcher.watch_from' => '2026-12-01',
             'watcher.dry_run' => false,
+            'watcher.horizon.username' => null,
+            'watcher.horizon.password' => null,
+            'watcher.horizon.allowed_ips' => [],
         ]);
     })
     ->in('Feature');
@@ -59,7 +62,7 @@ function fakeArtemisStores(?array $stores = null): void
 {
     Http::fake([
         'artemis.test/oauth/token' => Http::response(['token_type' => 'Bearer', 'expires_in' => 3600, 'access_token' => 'artemis-token']),
-        'artemis.test/internal/order-monitor/stores' => Http::response(['data' => $stores ?? [artemisStore()]]),
+        'artemis.test/api/v1/erp/order-monitor/stores' => Http::response(['data' => $stores ?? [artemisStore()]]),
     ]);
 }
 

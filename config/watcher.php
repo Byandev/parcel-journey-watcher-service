@@ -50,6 +50,9 @@ return [
 
     'artemis' => [
         'url' => env('ARTEMIS_API_URL'),
+        'token_path' => '/oauth/token',
+        'stores_path' => '/api/v1/erp/order-monitor/stores',
+        'order_updates_path' => '/api/v1/erp/order-monitor/order-updates',
         'client_id' => env('ARTEMIS_CLIENT_ID'),
         'client_secret' => env('ARTEMIS_CLIENT_SECRET'),
         'scope' => 'order-monitor',
@@ -123,6 +126,7 @@ return [
 
     'push' => [
         'batch_size' => 100,
+        'every_minutes' => (int) (env('WATCHER_PUSH_EVERY_MINUTES') ?: 5),
         'per_minute' => (int) (env('WATCHER_PUSH_PER_MINUTE') ?: 60),
         'lease_seconds' => 300,
         'seal_idle_minutes' => 15,

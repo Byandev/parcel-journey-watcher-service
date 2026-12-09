@@ -1,6 +1,7 @@
 <?php
 
 use App\Clients\ArtemisApiClient;
+use App\Exceptions\ArtemisRequestFailed;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -12,7 +13,7 @@ function tokenRequests(): int
 it('requests a client-credentials token and reuses it until it expires', function () {
     Http::fake([
         'artemis.test/oauth/token' => Http::response(['expires_in' => 3600, 'access_token' => 'token-1']),
-        'artemis.test/internal/order-monitor/order-updates' => Http::response(),
+        'artemis.test/api/v1/erp/order-monitor/order-updates' => Http::response(),
     ]);
     $client = app(ArtemisApiClient::class);
 
@@ -31,7 +32,7 @@ it('requests a new token once the cached one is about to expire', function () {
     $this->travelTo('2026-12-09 10:00:00');
     Http::fake([
         'artemis.test/oauth/token' => Http::response(['expires_in' => 600, 'access_token' => 'token-1']),
-        'artemis.test/internal/order-monitor/order-updates' => Http::response(),
+        'artemis.test/api/v1/erp/order-monitor/order-updates' => Http::response(),
     ]);
     app(ArtemisApiClient::class)->pushOrderUpdates(['batch_id' => 'a']);
     $this->travelTo('2026-12-09 10:09:01');
@@ -46,7 +47,7 @@ it('refreshes the token and retries once on a 401', function () {
         'artemis.test/oauth/token' => Http::sequence()
             ->push(['expires_in' => 3600, 'access_token' => 'expired-token'])
             ->push(['expires_in' => 3600, 'access_token' => 'fresh-token']),
-        'artemis.test/internal/order-monitor/order-updates' => Http::sequence()
+        'artemis.test/api/v1/erp/order-monitor/order-updates' => Http::sequence()
             ->push(['message' => 'Unauthenticated.'], 401)
             ->push(['synced' => true], 200),
     ]);
@@ -66,7 +67,7 @@ it('refreshes the token and retries once on a 401', function () {
 it('returns the second 401 instead of refreshing again', function () {
     Http::fake([
         'artemis.test/oauth/token' => Http::response(['expires_in' => 3600, 'access_token' => 'token']),
-        'artemis.test/internal/order-monitor/order-updates' => Http::response(['message' => 'Unauthenticated.'], 401),
+        'artemis.test/api/v1/erp/order-monitor/order-updates' => Http::response(['message' => 'Unauthenticated.'], 401),
     ]);
 
     $response = app(ArtemisApiClient::class)->pushOrderUpdates(['batch_id' => 'a']);
@@ -96,4 +97,17 @@ it('fetches the stores again once the cache expires after 10 minutes', function 
     app(ArtemisApiClient::class)->store(STORE_ID);
 
     Http::assertSentCount(3);
+});
+
+it('explains why artemis-api rejected the token request', function () {
+    Http::fake([
+        'artemis.test/oauth/token' => Http::response([
+            'error' => 'invalid_scope',
+            'error_description' => 'The requested scope is invalid, unknown, or malformed',
+            'hint' => 'Check the `order-monitor` scope',
+        ], 400),
+    ]);
+
+    expect(fn () => app(ArtemisApiClient::class)->fetchStores())
+        ->toThrow(ArtemisRequestFailed::class, 'artemis-api POST /oauth/token failed with HTTP 400 (invalid_scope: Check the `order-monitor` scope).');
 });

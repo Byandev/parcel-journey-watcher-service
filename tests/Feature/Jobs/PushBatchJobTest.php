@@ -11,7 +11,7 @@ function fakeOrderUpdates(mixed $response): void
 {
     Http::fake([
         'artemis.test/oauth/token' => Http::response(['token_type' => 'Bearer', 'expires_in' => 3600, 'access_token' => 'artemis-token']),
-        'artemis.test/internal/order-monitor/order-updates' => $response,
+        'artemis.test/api/v1/erp/order-monitor/order-updates' => $response,
     ]);
 }
 
@@ -26,7 +26,7 @@ it('marks the batch synced when artemis-api answers 200', function () {
         ->status->toBe(PushBatchStatus::Synced)
         ->synced_at->toDateTimeString()->toBe('2026-12-09 10:00:00')
         ->attempts->toBe(0);
-    Http::assertSent(fn (Request $request) => $request->url() === 'https://artemis.test/internal/order-monitor/order-updates'
+    Http::assertSent(fn (Request $request) => $request->url() === 'https://artemis.test/api/v1/erp/order-monitor/order-updates'
         && $request->hasHeader('Authorization', 'Bearer artemis-token')
         && $request['batch_id'] === $batch->uuid
         && $request['store_id'] === STORE_ID

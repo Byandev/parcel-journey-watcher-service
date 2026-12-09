@@ -47,3 +47,12 @@ it('runs the finished sweep at half past every second hour', function () {
 
     expect(dueSweeps())->toBe(['finished']);
 });
+
+it('queues pushes every 5 minutes by default', function () {
+    app(Kernel::class)->bootstrap();
+
+    $push = collect(app(Schedule::class)->events())
+        ->first(fn (Event $event) => str_contains((string) $event->command, 'watcher:push'));
+
+    expect($push?->expression)->toBe('*/5 * * * *');
+});

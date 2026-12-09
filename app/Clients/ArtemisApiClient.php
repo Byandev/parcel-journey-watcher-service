@@ -42,16 +42,17 @@ class ArtemisApiClient
      */
     public function fetchStores(): array
     {
-        $response = $this->send(fn (PendingRequest $request): Response => $request->get('/internal/order-monitor/stores'));
+        $path = config()->string('watcher.artemis.stores_path');
+        $response = $this->send(fn (PendingRequest $request): Response => $request->get($path));
 
         if (! $response->successful()) {
-            throw ArtemisRequestFailed::withStatus('GET /internal/order-monitor/stores', $response->status());
+            throw ArtemisRequestFailed::withStatus("GET {$path}", $response->status());
         }
 
         $rows = $response->json('data');
 
         if (! is_array($rows)) {
-            throw ArtemisRequestFailed::invalidResponse('GET /internal/order-monitor/stores');
+            throw ArtemisRequestFailed::invalidResponse("GET {$path}");
         }
 
         $stores = [];
@@ -105,7 +106,9 @@ class ArtemisApiClient
      */
     public function pushOrderUpdates(array $body): Response
     {
-        return $this->send(fn (PendingRequest $request): Response => $request->post('/internal/order-monitor/order-updates', $body));
+        $path = config()->string('watcher.artemis.order_updates_path');
+
+        return $this->send(fn (PendingRequest $request): Response => $request->post($path, $body));
     }
 
     /**
@@ -138,7 +141,7 @@ class ArtemisApiClient
             }
         }
 
-        $response = $this->request()->asForm()->post('/oauth/token', [
+        $response = $this->request()->asForm()->post(config()->string('watcher.artemis.token_path'), [
             'grant_type' => 'client_credentials',
             'client_id' => config()->string('watcher.artemis.client_id'),
             'client_secret' => config()->string('watcher.artemis.client_secret'),
@@ -146,14 +149,14 @@ class ArtemisApiClient
         ]);
 
         if (! $response->successful()) {
-            throw ArtemisRequestFailed::withStatus('POST /oauth/token', $response->status());
+            throw ArtemisRequestFailed::tokenRejected($response->status(), $response->json('error'), $response->json('hint'));
         }
 
         $token = $response->json('access_token');
         $expiresIn = $response->json('expires_in');
 
         if (! is_string($token) || $token === '') {
-            throw ArtemisRequestFailed::invalidResponse('POST /oauth/token');
+            throw ArtemisRequestFailed::invalidResponse('POST '.config()->string('watcher.artemis.token_path'));
         }
 
         $ttl = (is_numeric($expiresIn) ? (int) $expiresIn : 0) - config()->integer('watcher.artemis.token_expiry_margin_seconds');
