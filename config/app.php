@@ -69,6 +69,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Schedule Timezone
+    |--------------------------------------------------------------------------
+    |
+    | The timezone scheduled sweeps are expressed in (e.g. the 9am shipped
+    | sweep). Stored dates stay in UTC.
+    |
+    */
+
+    'schedule_timezone' => env('APP_SCHEDULE_TIMEZONE') ?: 'Asia/Manila',
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------
     |

@@ -27,7 +27,7 @@ class RecordOrderPage
 
     /**
      * @param  list<array<array-key, mixed>>  $pancakeOrders
-     * @param  bool  $onlyShippedOrders  ignore untracked orders that never reached an open status
+     * @param  bool  $onlyShippedOrders  ignore untracked orders that are not and never were in an open status
      * @return array{seen: int, changed: int}
      */
     public function handle(string $storeId, array $pancakeOrders, CarbonImmutable $observedAt, bool $onlyShippedOrders = false): array
@@ -155,6 +155,10 @@ class RecordOrderPage
      */
     private function everShipped(array $order): bool
     {
+        if (is_numeric($order['status'] ?? null) && PancakeOrderStatus::isOpenCode((int) $order['status'])) {
+            return true;
+        }
+
         $history = $order['status_history'] ?? [];
 
         foreach (is_array($history) ? $history : [] as $entry) {

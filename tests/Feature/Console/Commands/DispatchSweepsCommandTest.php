@@ -20,6 +20,7 @@ it('queues one sweep job per store on the sweeps queue', function (string $kind,
         ->toBe([[STORE_ID, $expected, 'sweeps'], [OTHER_STORE_ID, $expected, 'sweeps']]);
 })->with([
     'shipped' => ['shipped', SweepKind::Shipped],
+    'updated' => ['updated', SweepKind::Updated],
     'finished' => ['finished', SweepKind::Finished],
 ]);
 

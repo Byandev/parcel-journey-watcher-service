@@ -112,7 +112,7 @@ class SweepStoreJob implements ShouldQueue
                     $this->storeId,
                     $result['orders'],
                     CarbonImmutable::now(),
-                    onlyShippedOrders: $this->kind === SweepKind::Finished,
+                    onlyShippedOrders: $this->kind !== SweepKind::Shipped,
                 );
 
                 $sweep->update([
@@ -181,13 +181,23 @@ class SweepStoreJob implements ShouldQueue
 
     /**
      * Shipped: open statuses by inserted_at, in monthly windows from
-     * WATCHER_WATCH_FROM. Finished: one window per finished status covering
-     * the lookback, filtered by when the order reached that status.
+     * WATCHER_WATCH_FROM. Updated: open and finished statuses by updated_at
+     * over the updated lookback. Finished: one window per finished status
+     * covering the lookback, filtered by when the order reached that status.
      *
      * @return list<Window>
      */
     public function windows(): array
     {
+        if ($this->kind === SweepKind::Updated) {
+            return [[
+                'statuses' => PancakeOrderStatus::codes([...PancakeOrderStatus::open(), ...PancakeOrderStatus::finished()]),
+                'update_status' => 'updated_at',
+                'from' => $this->runStartedAt->subDays(config()->integer('watcher.updated_lookback_days')),
+                'to' => $this->runStartedAt,
+            ]];
+        }
+
         if ($this->kind === SweepKind::Finished) {
             $from = $this->runStartedAt->subDays(config()->integer('watcher.finished_lookback_days'));
 

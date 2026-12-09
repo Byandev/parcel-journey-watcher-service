@@ -7,14 +7,19 @@ return [
     | Watching
     |--------------------------------------------------------------------------
     |
-    | The shipped sweep covers orders inserted from "watch_from" until now in
-    | monthly windows. The finished sweep looks back "finished_lookback_days"
-    | for orders that reached a finished status. In dry-run mode batches are
-    | only logged and never POSTed to artemis-api.
+    | The shipped sweep covers every open order inserted from "watch_from"
+    | until now in monthly windows. The updated sweep refetches open and
+    | finished orders whose updated_at falls in the last
+    | "updated_lookback_days". The finished sweep looks back
+    | "finished_lookback_days" for orders that reached a finished status,
+    | which catches final updates when Pancake does not bump updated_at.
+    | In dry-run mode batches are only logged and never POSTed.
     |
     */
 
     'watch_from' => env('WATCHER_WATCH_FROM') ?: null,
+
+    'updated_lookback_days' => (int) (env('WATCHER_UPDATED_LOOKBACK_DAYS') ?: 3),
 
     'finished_lookback_days' => (int) (env('WATCHER_FINISHED_LOOKBACK_DAYS') ?: 3),
 
@@ -81,6 +86,8 @@ return [
     | Sweeps
     |--------------------------------------------------------------------------
     |
+    | Every hour runs one sweep, in app.schedule_timezone: the full shipped
+    | sweep at "shipped_hours" and the updated sweep at every other hour.
     | Keep job_timeout_seconds < the Horizon "sweeps" supervisor timeout <
     | REDIS_QUEUE_RETRY_AFTER. A failed or interrupted window is resumed from
     | its last page when the next attempt starts within resume_within_hours.
@@ -88,8 +95,14 @@ return [
     */
 
     'sweep' => [
-        'shipped_cron' => env('WATCHER_SHIPPED_SWEEP_CRON') ?: '0 */2 * * *',
-        'finished_cron' => env('WATCHER_FINISHED_SWEEP_CRON') ?: '0 1-23/2 * * *',
+        'shipped_hours' => array_values(array_map(
+            'intval',
+            array_filter(
+                explode(',', (string) (env('WATCHER_SHIPPED_SWEEP_HOURS') ?: '9,11,13')),
+                fn (string $hour): bool => is_numeric(trim($hour)),
+            ),
+        )),
+        'finished_cron' => env('WATCHER_FINISHED_SWEEP_CRON') ?: '30 */2 * * *',
         'job_timeout_seconds' => 7000,
         'tries' => 3,
         'retry_backoff_seconds' => [60, 300],

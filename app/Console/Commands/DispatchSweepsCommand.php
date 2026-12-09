@@ -10,7 +10,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
-#[Signature('watcher:sweep {kind : shipped or finished} {--store=* : Only sweep these artemis store ids}')]
+#[Signature('watcher:sweep {kind : shipped, updated or finished} {--store=* : Only sweep these artemis store ids}')]
 #[Description('Fetch the stores from artemis-api and queue one sweep job per store')]
 class DispatchSweepsCommand extends Command
 {
@@ -19,7 +19,7 @@ class DispatchSweepsCommand extends Command
         $kind = SweepKind::tryFrom((string) $this->argument('kind'));
 
         if ($kind === null) {
-            $this->error('The kind must be "shipped" or "finished".');
+            $this->error('The kind must be "shipped", "updated" or "finished".');
 
             return self::INVALID;
         }

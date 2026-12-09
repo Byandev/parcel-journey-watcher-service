@@ -248,3 +248,55 @@ it('ignores finished orders that never reached an open status', function () {
     expect(Order::query()->count())->toBe(0);
     expect(PushBatch::query()->count())->toBe(0);
 });
+
+it('refetches open and finished orders by updated_at over the configured lookback', function (int $lookbackDays, string $expectedFrom) {
+    $this->travelTo('2026-12-09 10:00:00');
+    config(['watcher.updated_lookback_days' => $lookbackDays]);
+    fakeArtemisStores();
+    Http::fake(['pancake.test/*' => pancakePage([])]);
+
+    runSweep(SweepKind::Updated);
+
+    $requests = Http::recorded(fn (Request $request) => isPancakeOrdersRequest($request))
+        ->map(fn (array $pair) => queryOf($pair[0]))
+        ->map(fn (array $query) => [
+            $query['filter_status'],
+            $query['updateStatus'],
+            CarbonImmutable::createFromTimestampUTC((int) $query['startDateTime'])->toDateTimeString(),
+            CarbonImmutable::createFromTimestampUTC((int) $query['endDateTime'])->toDateTimeString(),
+        ])
+        ->values()
+        ->all();
+    expect($requests)->toBe([
+        [['9', '2', '4', '3', '5', '6', '15', '16'], 'updated_at', $expectedFrom, '2026-12-09 10:00:00'],
+    ]);
+})->with([
+    'default 3 days' => [3, '2026-12-06 10:00:00'],
+    'custom 7 days' => [7, '2026-12-02 10:00:00'],
+]);
+
+it('records shipped and finished orders from the updated sweep but ignores orders that never shipped', function () {
+    $this->travelTo('2026-12-09 10:00:00');
+    fakeArtemisStores();
+    $returning = pancakeOrder(['id' => 1, 'status' => 4]);
+    $received = pancakeOrder([
+        'id' => 2,
+        'status' => 3,
+        'status_history' => [...pancakeOrder()['status_history'], ['status' => 3, 'updated_at' => '2026-12-08T05:00:00']],
+    ]);
+    $canceledBeforeShipping = pancakeOrder([
+        'id' => 3,
+        'status' => 6,
+        'partner' => null,
+        'status_history' => [['status' => 0, 'updated_at' => '2026-12-08T03:00:00'], ['status' => 6, 'updated_at' => '2026-12-08T04:00:00']],
+    ]);
+    Http::fake(['pancake.test/*' => pancakePage([$returning, $received, $canceledBeforeShipping])]);
+
+    runSweep(SweepKind::Updated);
+
+    expect(Order::query()->orderBy('pancake_order_id')->get(['pancake_order_id', 'status', 'finished_at'])->toArray())->toBe([
+        ['pancake_order_id' => '1', 'status' => 4, 'finished_at' => null],
+        ['pancake_order_id' => '2', 'status' => 3, 'finished_at' => '2026-12-09T10:00:00.000000Z'],
+    ]);
+    expect(PushBatch::query()->sole()->order_count)->toBe(2);
+});
