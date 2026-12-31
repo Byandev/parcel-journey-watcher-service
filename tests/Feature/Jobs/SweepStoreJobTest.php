@@ -51,6 +51,19 @@ it('creates an order row and a pending batch for a new order', function () {
         ->orders_changed->toBe(1);
 });
 
+it('leaves the order histories out of the batch payload', function () {
+    fakeArtemisStores();
+    Http::fake(['pancake.test/*' => pancakePage([pancakeOrder([
+        'histories' => [['editor_id' => 'abc', 'old' => ['note' => ''], 'new' => ['note' => 'Leave at the guard house']]],
+    ])])]);
+
+    runSweep();
+
+    expect(PushBatch::query()->sole()->payload[0]['order'])
+        ->not->toHaveKey('histories')
+        ->toBe(pancakeOrder());
+});
+
 it('asks pancake only for the orders that came through the store\'s page', function () {
     fakeArtemisStores([artemisStore(pageId: '111222')]);
     Http::fake(['pancake.test/*' => pancakePage([])]);
@@ -125,6 +138,23 @@ it('puts at most 100 orders in a batch', function () {
     expect(PushBatch::query()->orderBy('id')->pluck('order_count')->all())->toBe([100, 100, 50]);
     expect(PushBatch::query()->whereNull('sealed_at')->count())->toBe(0);
     expect(Order::query()->count())->toBe(250);
+});
+
+it('puts at most the configured batch size in a batch', function () {
+    config(['watcher.push.batch_size' => 50]);
+    $this->travelTo('2026-12-09 10:00:00');
+    fakeArtemisStores();
+    $orders = array_map(fn (int $id): array => pancakeOrder(['id' => $id]), range(1, 120));
+    Http::fake(['pancake.test/*' => function (Request $request) use ($orders) {
+        $page = (int) queryOf($request)['page_number'];
+
+        return pancakePage(array_slice($orders, ($page - 1) * 100, 100), 2);
+    }]);
+
+    runSweep();
+
+    expect(PushBatch::query()->orderBy('id')->pluck('order_count')->all())->toBe([50, 50, 20]);
+    expect(PushBatch::query()->whereNull('sealed_at')->count())->toBe(0);
 });
 
 it('fetches open orders by inserted_at in monthly windows from WATCHER_WATCH_FROM', function () {
