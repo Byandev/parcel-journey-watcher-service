@@ -33,16 +33,26 @@ it('marks the batch synced when artemis-api answers 200', function () {
         && json_decode($request->body(), true)['orders'] === $batch->payload);
 });
 
-it('sends status_reached_at as a JSON object even for statuses 0 and 1', function () {
+it('sends each order exactly as pancake returned it, in its envelope', function () {
+    $order = pancakeOrder();
     $batch = PushBatch::factory()->create(['payload' => [[
-        ...PushBatch::factory()->make()->payload[0],
-        'status_reached_at' => [0 => '2026-12-02T03:00:00+00:00', 1 => '2026-12-02T04:00:00+00:00'],
+        'pancake_order_id' => '1001',
+        'status' => 2,
+        'observed_at' => '2026-12-09T10:00:00+00:00',
+        'fingerprint' => 'abc',
+        'order' => $order,
     ]]]);
     fakeOrderUpdates(Http::response());
 
     PushBatchJob::dispatchSync($batch->id);
 
-    Http::assertSent(fn (Request $request) => str_contains($request->body(), '"status_reached_at":{"0":"2026-12-02T03:00:00+00:00","1":"2026-12-02T04:00:00+00:00"}'));
+    Http::assertSent(fn (Request $request) => (json_decode($request->body(), true)['orders'] ?? null) === [[
+        'pancake_order_id' => '1001',
+        'status' => 2,
+        'observed_at' => '2026-12-09T10:00:00+00:00',
+        'fingerprint' => 'abc',
+        'order' => $order,
+    ]]);
 });
 
 it('keeps the batch pending and backs off when the push fails', function (mixed $response, ?int $httpStatus) {

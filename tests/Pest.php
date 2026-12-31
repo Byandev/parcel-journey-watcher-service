@@ -46,11 +46,11 @@ const API_KEY = 'pk_live_this-key-must-never-leak';
 const OTHER_API_KEY = 'pk_live_other-key-must-never-leak';
 
 /**
- * @return array{store_id: string, name: string, pancake_shop_id: int, api_key: string}
+ * @return array{store_id: string, name: string, pancake_shop_id: int, pancake_page_id: string|null, api_key: string}
  */
-function artemisStore(string $storeId = STORE_ID, int $shopId = SHOP_ID, string $apiKey = API_KEY): array
+function artemisStore(string $storeId = STORE_ID, int $shopId = SHOP_ID, string $apiKey = API_KEY, ?string $pageId = null): array
 {
-    return ['store_id' => $storeId, 'name' => 'Glow Beauty PH', 'pancake_shop_id' => $shopId, 'api_key' => $apiKey];
+    return ['store_id' => $storeId, 'name' => 'Glow Beauty PH', 'pancake_shop_id' => $shopId, 'pancake_page_id' => $pageId, 'api_key' => $apiKey];
 }
 
 /**

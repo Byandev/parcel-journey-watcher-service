@@ -21,7 +21,12 @@ use Throwable;
 class PancakeClient
 {
     /**
-     * Fetch one page of a shop's orders.
+     * Pancake's order source ID for orders that came through a Facebook page.
+     */
+    public const int FACEBOOK_ORDER_SOURCE = -1;
+
+    /**
+     * Fetch one page of a shop's orders: only the store's page's when it has one.
      *
      * @param  list<int>  $statuses  sent as repeated filter_status[]
      * @param  string  $updateStatus  a time field (inserted_at, updated_at) or a status code
@@ -51,6 +56,13 @@ class PancakeClient
 
         foreach ($statuses as $status) {
             $query .= '&'.rawurlencode('filter_status[]').'='.$status;
+        }
+
+        // Only the orders that came through the store's Facebook page, as artemis-api's own
+        // Pancake sync fetches them: order source -1 (Facebook) and the page.
+        if ($store->pancakePageId !== null) {
+            $query .= '&'.rawurlencode('order_sources[]').'='.self::FACEBOOK_ORDER_SOURCE;
+            $query .= '&'.rawurlencode('order_sources[]').'='.rawurlencode($store->pancakePageId);
         }
 
         try {

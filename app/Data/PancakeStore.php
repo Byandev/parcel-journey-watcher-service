@@ -22,6 +22,7 @@ final class PancakeStore implements JsonSerializable
         public readonly string $name,
         public readonly int $pancakeShopId,
         #[\SensitiveParameter] string $apiKey,
+        public readonly ?string $pancakePageId = null,
     ) {
         $this->apiKey = $apiKey;
     }
@@ -35,12 +36,19 @@ final class PancakeStore implements JsonSerializable
         $pancakeShopId = $data['pancake_shop_id'] ?? null;
         $apiKey = $data['api_key'] ?? null;
         $name = $data['name'] ?? '';
+        $pancakePageId = $data['pancake_page_id'] ?? null;
 
         if (! is_string($storeId) || $storeId === '' || ! is_numeric($pancakeShopId) || ! is_string($apiKey) || $apiKey === '') {
             throw new InvalidArgumentException('artemis-api returned a store without store_id, pancake_shop_id or api_key.');
         }
 
-        return new self($storeId, is_string($name) ? $name : '', (int) $pancakeShopId, $apiKey);
+        return new self(
+            $storeId,
+            is_string($name) ? $name : '',
+            (int) $pancakeShopId,
+            $apiKey,
+            is_scalar($pancakePageId) && (string) $pancakePageId !== '' ? (string) $pancakePageId : null,
+        );
     }
 
     public function apiKey(): string
@@ -51,20 +59,18 @@ final class PancakeStore implements JsonSerializable
     /**
      * Plain array for the encrypted store cache only.
      *
-     * @return array{store_id: string, name: string, pancake_shop_id: int, api_key: string}
+     * @return array{store_id: string, name: string, pancake_shop_id: int, pancake_page_id: string|null, api_key: string}
      */
     public function toCacheArray(): array
     {
         return [
-            'store_id' => $this->storeId,
-            'name' => $this->name,
-            'pancake_shop_id' => $this->pancakeShopId,
+            ...$this->jsonSerialize(),
             'api_key' => $this->apiKey,
         ];
     }
 
     /**
-     * @return array{store_id: string, name: string, pancake_shop_id: int}
+     * @return array{store_id: string, name: string, pancake_shop_id: int, pancake_page_id: string|null}
      */
     public function jsonSerialize(): array
     {
@@ -72,11 +78,12 @@ final class PancakeStore implements JsonSerializable
             'store_id' => $this->storeId,
             'name' => $this->name,
             'pancake_shop_id' => $this->pancakeShopId,
+            'pancake_page_id' => $this->pancakePageId,
         ];
     }
 
     /**
-     * @return array{store_id: string, name: string, pancake_shop_id: int, api_key: string}
+     * @return array{store_id: string, name: string, pancake_shop_id: int, pancake_page_id: string|null, api_key: string}
      */
     public function __debugInfo(): array
     {

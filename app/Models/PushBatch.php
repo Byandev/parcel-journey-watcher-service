@@ -18,12 +18,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @phpstan-type OrderUpdate array{
  *     pancake_order_id: string,
  *     status: int,
- *     tracking_number: string|null,
- *     courier: string|null,
- *     status_reached_at: array<int|string, string>,
- *     partner: array<array-key, mixed>|null,
  *     observed_at: string,
  *     fingerprint: string,
+ *     order: array<array-key, mixed>,
  * }
  *
  * @property int $id
@@ -146,21 +143,16 @@ class PushBatch extends Model
     }
 
     /**
-     * The body POSTed to artemis-api. Maps are sent as JSON objects even when
-     * PHP would otherwise encode them as lists (e.g. statuses 0 and 1).
+     * The body POSTed to artemis-api: each order as Pancake returned it, in its envelope.
      *
-     * @return array{batch_id: string, store_id: string, orders: list<array<string, mixed>>}
+     * @return array{batch_id: string, store_id: string, orders: list<OrderUpdate>}
      */
     public function requestBody(): array
     {
         return [
             'batch_id' => $this->uuid,
             'store_id' => $this->store_id,
-            'orders' => array_map(fn (array $order): array => [
-                ...$order,
-                'status_reached_at' => (object) $order['status_reached_at'],
-                'partner' => $order['partner'] === null ? null : (object) $order['partner'],
-            ], $this->payload),
+            'orders' => $this->payload,
         ];
     }
 

@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "laravel-boost": {
+      "command": "/Users/bryanmulingbayan/Library/Application Support/Herd/bin/php84",
+      "args": [
+        "/Users/bryanmulingbayan/Tech/Projects/codebase/parcel-journey-watcher-service/artisan",
+        "boost:mcp"
+      ]
+    }
+  }
+}

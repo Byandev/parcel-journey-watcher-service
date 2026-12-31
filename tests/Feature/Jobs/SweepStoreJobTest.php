@@ -40,23 +40,35 @@ it('creates an order row and a pending batch for a new order', function () {
     expect($batch->payload)->toBe([[
         'pancake_order_id' => '1001',
         'status' => 2,
-        'tracking_number' => 'JT0000000001',
-        'courier' => 'J&T Express',
-        'status_reached_at' => [
-            0 => '2026-12-02T03:00:00+00:00',
-            1 => '2026-12-02T04:00:00+00:00',
-            9 => '2026-12-02T09:00:00+00:00',
-            2 => '2026-12-03T08:00:00+00:00',
-        ],
-        'partner' => pancakeOrder()['partner'],
         'observed_at' => '2026-12-09T10:00:00+00:00',
         'fingerprint' => $order->fingerprint,
+        'order' => pancakeOrder(),
     ]]);
     expect(Sweep::query()->sole())
         ->status->toBe(SweepStatus::Done)
         ->last_page->toBe(1)
         ->orders_seen->toBe(1)
         ->orders_changed->toBe(1);
+});
+
+it('asks pancake only for the orders that came through the store\'s page', function () {
+    fakeArtemisStores([artemisStore(pageId: '111222')]);
+    Http::fake(['pancake.test/*' => pancakePage([])]);
+
+    runSweep();
+
+    Http::assertSent(fn (Request $request) => isPancakeOrdersRequest($request)
+        && queryOf($request)['order_sources'] === ['-1', '111222']);
+});
+
+it('asks pancake for the whole shop\'s orders when the store has no page', function () {
+    fakeArtemisStores();
+    Http::fake(['pancake.test/*' => pancakePage([])]);
+
+    runSweep();
+
+    Http::assertSent(fn (Request $request) => isPancakeOrdersRequest($request));
+    Http::assertNotSent(fn (Request $request) => isPancakeOrdersRequest($request) && isset(queryOf($request)['order_sources']));
 });
 
 it('only updates last_seen_at for an unchanged order', function () {

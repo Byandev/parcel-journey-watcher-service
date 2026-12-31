@@ -27,12 +27,17 @@ class PushBatchFactory extends Factory
             'payload' => [[
                 'pancake_order_id' => $pancakeOrderId,
                 'status' => 2,
-                'tracking_number' => 'JT'.fake()->numerify('##########'),
-                'courier' => 'J&T Express',
-                'status_reached_at' => ['9' => now()->subDay()->toIso8601String(), '2' => now()->toIso8601String()],
-                'partner' => ['extend_code' => 'JT0000000001', 'partner_name' => 'J&T Express'],
                 'observed_at' => now()->toIso8601String(),
                 'fingerprint' => sha1($pancakeOrderId),
+                'order' => [
+                    'id' => (int) $pancakeOrderId,
+                    'status' => 2,
+                    'partner' => ['extend_code' => 'JT'.fake()->numerify('##########'), 'partner_name' => 'J&T Express'],
+                    'status_history' => [
+                        ['status' => 9, 'updated_at' => now()->subDay()->toIso8601String()],
+                        ['status' => 2, 'updated_at' => now()->toIso8601String()],
+                    ],
+                ],
             ]],
             'order_count' => 1,
             'status' => PushBatchStatus::Pending,
