@@ -51,6 +51,19 @@ it('creates an order row and a pending batch for a new order', function () {
         ->orders_changed->toBe(1);
 });
 
+it('leaves the order histories out of the batch payload', function () {
+    fakeArtemisStores();
+    Http::fake(['pancake.test/*' => pancakePage([pancakeOrder([
+        'histories' => [['editor_id' => 'abc', 'old' => ['note' => ''], 'new' => ['note' => 'Leave at the guard house']]],
+    ])])]);
+
+    runSweep();
+
+    expect(PushBatch::query()->sole()->payload[0]['order'])
+        ->not->toHaveKey('histories')
+        ->toBe(pancakeOrder());
+});
+
 it('asks pancake only for the orders that came through the store\'s page', function () {
     fakeArtemisStores([artemisStore(pageId: '111222')]);
     Http::fake(['pancake.test/*' => pancakePage([])]);
