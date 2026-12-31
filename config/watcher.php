@@ -118,14 +118,15 @@ return [
     | Pushes
     |--------------------------------------------------------------------------
     |
-    | A batch is sent once it is sealed: when full, when its sweep ends, or
-    | after it has been idle for seal_idle_minutes. Failed sends back off
-    | exponentially (base * 2^(attempts - 1)) up to backoff_max_seconds.
+    | A batch is sent once it is sealed: when full (batch_size orders, 1 to
+    | 500, artemis-api's limit), when its sweep ends, or after it has been
+    | idle for seal_idle_minutes. Failed sends back off exponentially
+    | (base * 2^(attempts - 1)) up to backoff_max_seconds.
     |
     */
 
     'push' => [
-        'batch_size' => 100,
+        'batch_size' => min(500, max(1, (int) (env('WATCHER_PUSH_BATCH_SIZE') ?: 100))),
         'every_minutes' => (int) (env('WATCHER_PUSH_EVERY_MINUTES') ?: 5),
         'per_minute' => (int) (env('WATCHER_PUSH_PER_MINUTE') ?: 60),
         'lease_seconds' => 300,
